@@ -1,0 +1,6 @@
+{
+  "name": "CalcMargem",
+  "description": "Calculadora de margem bruta, lucro bruto e markup para B2B e B2C com histórico local, exportação CSV e backup JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

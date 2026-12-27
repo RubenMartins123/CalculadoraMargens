@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CalcMargem — Calculadora de Margem e Markup</title>
+  <meta name="description" content="Calculadora de margem bruta, lucro bruto e markup para B2B e B2C com histórico local, exportação CSV e backup JSON.">
+  <meta property="og:title" content="CalcMargem — Calculadora de Margem e Markup">
+  <meta property="og:description" content="Calculadora de margem bruta, lucro bruto e markup para B2B e B2C com histórico local, exportação CSV e backup JSON.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Ligação à folha de estilos externa -->
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="container">
+    <!-- Cabeçalho da aplicação -->
+    <header>
+      <h1>CalcMargem</h1>
+      <p class="subtitle">Calcula imediatamente o lucro bruto, a margem bruta (%) e o markup (%) de um produto ou serviço.</p>
+    </header>
+
+    <!-- Seletor de modo B2B / B2C -->
+    <div class="mode-switch" role="group" aria-label="Modo de cálculo do preço">
+      <button type="button" id="modeB2B" class="mode-btn active">Preço sem IVA (B2B)</button>
+      <button type="button" id="modeB2C" class="mode-btn">PVP com IVA (B2C)</button>
+    </div>
+
+    <!-- Formulário de entrada de dados -->
+    <form id="calcForm" novalidate>
+      <div class="form-grid">
+        <div class="field full">
+          <label for="itemName">Nome do item <span class="label-hint">(opcional)</span></label>
+          <input type="text" id="itemName" placeholder="Ex.: T-shirt algodão orgânico" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="cost">Custo unitário <span class="label-hint">(€, sem IVA)</span></label>
+          <input type="text" id="cost" inputmode="decimal" placeholder="0,00">
+        </div>
+        <div class="field">
+          <label for="price" id="priceLabel">Preço de venda <span class="label-hint">(€, sem IVA)</span></label>
+          <input type="text" id="price" inputmode="decimal" placeholder="0,00">
+        </div>
+        <div class="field full">
+          <label for="vat">Taxa de IVA (%) <span class="label-hint">(opcional — ex.: 23, 13, 6)</span></label>
+          <input type="text" id="vat" inputmode="decimal" placeholder="Ex.: 23">
+        </div>
+      </div>
+
+      <!-- Botões de ação do formulário -->
+      <div class="actions">
+        <button type="button" id="saveBtn" class="btn-primary">Guardar no histórico</button>
+        <button type="button" id="cancelEditBtn" class="btn-secondary" style="display: none;">Cancelar edição</button>
+        <button type="button" id="clearBtn" class="btn-secondary">Limpar</button>
+      </div>
+    </form>
+
+    <!-- Área de mensagens e alertas -->
+    <div id="alertBox" class="alert" role="alert"></div>
+
+    <!-- Cartões de resultados em tempo real -->
+    <section class="results-grid" aria-live="polite">
+      <div class="result-card">
+        <div class="result-title">Lucro Bruto</div>
+        <div class="result-value" id="resProfit">—</div>
+        <div class="result-formula">Preço sem IVA − Custo sem IVA</div>
+      </div>
+      <div class="result-card">
+        <div class="result-title">Margem Bruta</div>
+        <div class="result-value" id="resMargin">—</div>
+        <div class="result-formula">(Lucro ÷ Preço sem IVA) × 100</div>
+      </div>
+      <div class="result-card">
+        <div class="result-title">Markup</div>
+        <div class="result-value" id="resMarkup">—</div>
+        <div class="result-formula">(Lucro ÷ Custo sem IVA) × 100</div>
+      </div>
+      <div class="result-card">
+        <div class="result-title" id="resVatTitle">Preço final com IVA</div>
+        <div class="result-value" id="resVatPrice">—</div>
+        <div class="result-formula" id="resVatHint">Adiciona a taxa de IVA para ver o PVP</div>
+      </div>
+    </section>
+
+    <!-- Gráfico visual de distribuição Custo vs. Lucro -->
+    <section id="profitChartCard" class="chart-card" aria-label="Distribuição entre Custo e Lucro">
+      <div class="chart-header">
+        <span class="chart-title">Distribuição do Preço sem IVA</span>
+        <span id="chartSummary" class="result-formula"></span>
+      </div>
+      <div class="chart-bar" role="img" aria-label="Barra de proporção entre custo e lucro">
+        <div id="chartCostBar" class="chart-segment cost" style="width: 0%;"></div>
+        <div id="chartProfitBar" class="chart-segment profit" style="width: 0%;"></div>
+      </div>
+      <div class="chart-legend">
+        <span class="legend-item">
+          <span class="legend-dot" style="background: #3b82f6;"></span>
+          <span id="chartCostLabel">Custo: 0%</span>
+        </span>
+        <span class="legend-item">
+          <span id="chartProfitDot" class="legend-dot" style="background: #10b981;"></span>
+          <span id="chartProfitLabel">Lucro: 0%</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- Secção de histórico guardado localmente -->
+    <section class="history-section">
+      <div class="history-header">
+        <h2>Histórico guardado</h2>
+      </div>
+
+      <!-- Barra de pesquisa e botões de exportação/backup -->
+      <div class="history-actions">
+        <input type="search" id="historySearch" placeholder="Pesquisar por nome do artigo..." aria-label="Pesquisar no histórico">
+        <button type="button" id="toggleListBtn" class="btn-secondary">Ver lista completa</button>
+        <button type="button" id="exportCsvBtn" class="btn-secondary">Exportar CSV</button>
+        <button type="button" id="exportJsonBtn" class="btn-secondary">Guardar backup (.json)</button>
+        <button type="button" id="importJsonBtn" class="btn-secondary">Importar backup</button>
+        <input type="file" id="importJsonInput" accept=".json,application/json" style="display: none;">
+        <button type="button" id="clearHistoryBtn" class="btn-danger">Limpar histórico</button>
+      </div>
+
+      <!-- Estado da pesquisa -->
+      <div id="searchStatus" class="search-status"></div>
+
+      <!-- Tabela do histórico -->
+      <div id="historyTableWrapper" class="table-wrapper hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Modo</th>
+              <th>Custo</th>
+              <th>Preço s/ IVA</th>
+              <th>Lucro</th>
+              <th>Margem</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            <tr>
+              <td colspan="7" class="empty-state">Ainda não há artigos guardados no histórico.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Ligação ao ficheiro JavaScript da aplicação -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
